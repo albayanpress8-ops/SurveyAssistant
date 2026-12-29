@@ -1,4 +1,5 @@
-// Cloudflare Worker backend. Secrets: AI_API_KEY (Anthropic), APP_TOKEN (a long random string you invent).
+// Cloudflare Worker backend using Workers AI (free daily allocation, no API key).
+// Needs: an "AI" binding (Workers AI) and a secret APP_TOKEN (a long random string you invent).
 // Optional variable: MODEL. Nothing is logged or stored by this code.
 
 const SYSTEM = `You help a person understand an online survey question. They answer it themselves.
@@ -50,7 +51,7 @@ export function clean(out, hasContext) {
 
 export default {
   async fetch(request, env) {
-    if (!env.APP_TOKEN || !env.AI_API_KEY) return json({ error: "server not configured" }, 500);
+    if (!env.APP_TOKEN || !env.AI) return json({ error: "server not configured" }, 500);
     if (request.headers.get("authorization") !== `Bearer ${env.APP_TOKEN}`) return json({ error: "unauthorized" }, 401);
     const path = new URL(request.url).pathname;
     if (path === "/health") return json({ ok: true });
@@ -77,24 +78,16 @@ export default {
     }
 
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": env.AI_API_KEY,
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model: env.MODEL || "claude-haiku-5-5",
-          max_tokens: 1200,
-          system: SYSTEM,
-          messages: [{ role: "user", content: JSON.stringify(data) }],
-        }),
-        signal: AbortSignal.timeout(40000),
+      const reply = await env.AI.run(env.MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+        max_tokens: 1200,
+        temperature: 0.3,
+        messages: [
+          { role: "system", content: SYSTEM },
+          { role: "user", content: JSON.stringify(data) },
+        ],
       });
-      if (!res.ok) return json({ error: "ai provider error" }, 502);
-      const reply = await res.json();
-      const body = (reply.content || []).map((b) => b.text || "").join("");
+      const answer = reply?.response ?? reply?.choices?.[0]?.message?.content ?? "";
+      const body = typeof answer === "string" ? answer : JSON.stringify(answer);
       const out = JSON.parse(body.slice(body.indexOf("{"), body.lastIndexOf("}") + 1));
       return json(clean(out, data.user_context.trim().length > 0));
     } catch {
