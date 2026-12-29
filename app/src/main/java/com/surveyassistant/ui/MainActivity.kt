@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                         when (screen) {
                             Screen.HOME -> Home { screen = it }
                             Screen.DETAILS -> Details()
-                            Screen.GENERATOR -> AssistantContent { PickActivity.open(this@MainActivity) }
+                            Screen.GENERATOR -> AssistantContent(onPick = { PickActivity.open(this@MainActivity) })
                             Screen.SETTINGS -> SettingsScreen()
                         }
                     }
