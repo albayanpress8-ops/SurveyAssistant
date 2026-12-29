@@ -1,6 +1,7 @@
 package com.surveyassistant.ocr
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -12,10 +13,15 @@ import kotlinx.coroutines.tasks.await
 
 /** On-device recognition of a screenshot the person picked. The image is not copied or stored. */
 object Ocr {
-    suspend fun read(context: Context, uri: Uri) {
+    suspend fun read(context: Context, uri: Uri) = recognize(context) { InputImage.fromFilePath(context, uri) }
+
+    /** A live frame, kept in memory only. */
+    suspend fun read(context: Context, frame: Bitmap) = recognize(context) { InputImage.fromBitmap(frame, 0) }
+
+    private suspend fun recognize(context: Context, image: () -> InputImage) {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-            val result = recognizer.process(InputImage.fromFilePath(context, uri)).await()
+            val result = recognizer.process(image()).await()
             val lines = result.textBlocks.flatMap { it.lines }
                 .sortedBy { it.boundingBox?.top ?: 0 }
             if (lines.isEmpty()) {

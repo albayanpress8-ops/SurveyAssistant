@@ -32,6 +32,7 @@ object Session {
     val state = MutableStateFlow(UiState())
     val pickerOpen = MutableStateFlow(false)
     val overlayRunning = MutableStateFlow(false)
+    val captureActive = MutableStateFlow(false)
     private val scope = MainScope()
     private var job: Job? = null
 

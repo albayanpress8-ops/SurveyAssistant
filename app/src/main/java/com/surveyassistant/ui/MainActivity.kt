@@ -77,6 +77,7 @@ private fun openOverlaySettings(context: android.content.Context) = context.star
 private fun Home(go: (Screen) -> Unit) {
     val context = LocalContext.current
     val running by Session.overlayRunning.collectAsState()
+    val capturing by Session.captureActive.collectAsState()
     var needPermission by remember { mutableStateOf(false) }
 
     fun start() = ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
@@ -102,7 +103,12 @@ private fun Home(go: (Screen) -> Unit) {
             }
         }) { Text(stringResource(if (running) R.string.stop else R.string.start)) }
         if (needPermission) Text(stringResource(R.string.need_overlay))
-        Card { Text(stringResource(R.string.capture_status), Modifier.padding(16.dp)) }
+        Card {
+            Text(
+                stringResource(if (capturing) R.string.capture_on else R.string.capture_status),
+                Modifier.padding(16.dp)
+            )
+        }
         listOf(
             Screen.GENERATOR to R.string.generator,
             Screen.DETAILS to R.string.details,

@@ -8,7 +8,6 @@
     <string name="generator">Answer generator</string>
     <string name="settings">Settings</string>
     <string name="home">Home</string>
-    <string name="capture_status">Live screen capture: not included in this version. The app reads only screenshots you choose.</string>
     <string name="need_overlay">Allow “Display over other apps” for this app, then press Start again.</string>
     <string name="no_screen">No screenshot analyzed yet.</string>
     <string name="question">Detected question (you can edit it)</string>
@@ -51,10 +50,15 @@
     <string name="battery_hint">If the bubble disappears, set this app to Unrestricted.</string>
     <string name="low_ocr_setting">Pause when text recognition is weak</string>
     <string name="language_hint">The app follows your phone language (Arabic or English). Survey analysis and drafts are in English.</string>
-    <string name="privacy">Screenshots are read on your phone and are not saved by the app. Text is sent only when you press an AI button, to your own backend, which forwards it to the AI provider. Emails and long numbers are removed first; check the question box before sending. Automatic filtering can miss things.</string>
+    <string name="privacy">Screen pictures and screenshots are read on your phone and are not saved by the app. Text is sent only when you press an AI button, to your own backend, which forwards it to the AI provider. Emails and long numbers are removed first; check the question box before sending. Automatic filtering can miss things.</string>
     <string name="clear">Clear session data</string>
     <string name="rules_note">Some survey sites do not allow AI-written answers. Check their terms.</string>
     <string name="minimize">Minimize</string>
     <string name="close">Close</string>
     <string name="expand">Resize</string>
+    <string name="capture_status">Screen reading is off. Tap the floating button to read the screen; Android asks for your approval first.</string>
+    <string name="capture_on">Screen reading is allowed. One picture is read each time you tap. Stop it from the panel or the notification.</string>
+    <string name="read_screen">Read screen</string>
+    <string name="stop_capture">Stop screen reading</string>
+    <string name="err_capture">Could not read the screen. Tap the button again.</string>
 </resources>

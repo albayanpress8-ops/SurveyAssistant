@@ -19,6 +19,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
+      - name: Keep the same debug signing key between builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
       - name: Test and build
         run: |
           if [ -d SurveyAssistant ]; then cd SurveyAssistant; fi
@@ -33,4 +38,4 @@ jobs:
         run: |
           apk=$(find . -path '*/build/outputs/apk/debug/*.apk' | head -1)
           cp "$apk" SurveyAssistant.apk
-          gh release create "v0.3-build${{ github.run_number }}" SurveyAssistant.apk --title "Survey Assistant 0.3 (build ${{ github.run_number }})" --notes "Debug APK" --target "${{ github.sha }}"
+          gh release create "v0.4-build${{ github.run_number }}" SurveyAssistant.apk --title "Survey Assistant 0.4 (build ${{ github.run_number }})" --notes "Debug APK" --target "${{ github.sha }}"

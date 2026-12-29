@@ -41,6 +41,12 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.surveyassistant.R
+import com.surveyassistant.analysis.PauseReason
+import com.surveyassistant.capture.ConsentActivity
+import com.surveyassistant.capture.ScreenReader
+import com.surveyassistant.ocr.Ocr
+import android.media.projection.MediaProjectionManager
+import kotlinx.coroutines.delay
 import com.surveyassistant.data.Session
 import com.surveyassistant.ui.AppTheme
 import com.surveyassistant.ui.AssistantContent
@@ -60,6 +66,10 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private lateinit var windows: WindowManager
     private lateinit var params: WindowManager.LayoutParams
 
+    private var reader: ScreenReader? = null
+    private var reading = false
+    private var panelOpen by mutableStateOf(false)
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -74,16 +84,86 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             stopSelf()
             return START_NOT_STICKY
         }
-        startInForeground()
+        val granting = intent?.action == ACTION_GRANT
+        startInForeground(granting || reader != null)
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
         if (view == null) showOverlay()
+        if (granting) startCapture(intent!!)
         return START_NOT_STICKY
     }
 
-    private fun startInForeground() {
+    @Suppress("DEPRECATION")
+    private fun startCapture(intent: Intent) {
+        val data = intent.getParcelableExtra<Intent>(EXTRA_DATA) ?: return
+        try {
+            reader?.stop()
+            val projection = getSystemService(MediaProjectionManager::class.java)
+                .getMediaProjection(intent.getIntExtra(EXTRA_CODE, 0), data) ?: return
+            reader = ScreenReader(this, projection) {
+                reader = null
+                Session.captureActive.value = false
+                startInForeground(false)
+            }
+            Session.captureActive.value = true
+        } catch (e: Exception) {
+            reader = null
+            Session.captureActive.value = false
+            Session.fail(getString(R.string.err_capture))
+            return
+        }
+        scope.launch {
+            delay(800) // let the consent dialog leave the screen
+            readScreen()
+        }
+    }
+
+    private fun openPanel(open: Boolean) {
+        panelOpen = open
+        setPanelFocus(open)
+    }
+
+    /** One frame per tap. The overlay hides itself so it is not part of the picture. */
+    private fun readScreen() {
+        val pause = Session.state.value.pause
+        if (pause == PauseReason.MANUAL || pause == PauseReason.CAPTCHA) {
+            openPanel(true)
+            return
+        }
+        val current = reader
+        if (current == null) {
+            openPanel(false)
+            ConsentActivity.open(this)
+            return
+        }
+        if (reading) return
+        reading = true
+        scope.launch {
+            try {
+                openPanel(false)
+                view?.visibility = View.GONE
+                delay(350)
+                val frame = current.grab()
+                if (frame == null) Session.fail(getString(R.string.err_capture))
+                else Ocr.read(this@OverlayService, frame)
+            } finally {
+                reading = false
+                view?.visibility = View.VISIBLE
+                openPanel(true)
+            }
+        }
+    }
+
+    private fun stopCapture() {
+        reader?.stop()
+        reader = null
+        Session.captureActive.value = false
+        startInForeground(false)
+    }
+
+    private fun startInForeground(capturing: Boolean) {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel("overlay", getString(R.string.app_name), NotificationManager.IMPORTANCE_LOW)
@@ -97,12 +177,13 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val notification = Notification.Builder(this, "overlay")
             .setSmallIcon(R.drawable.ic_logo)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.capture_status))
+            .setContentText(getString(if (capturing) R.string.capture_on else R.string.capture_status))
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
             .setOngoing(true)
             .build()
-        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        var type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        if (capturing && Build.VERSION.SDK_INT >= 29) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         ServiceCompat.startForeground(this, 1, notification, type)
     }
 
@@ -152,7 +233,6 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     @Composable
     private fun Overlay() {
-        var open by remember { mutableStateOf(false) }
         var large by remember { mutableStateOf(false) }
         val drag = Modifier.pointerInput(Unit) {
             detectDragGestures { change, amount ->
@@ -160,12 +240,12 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 move(amount.x, amount.y)
             }
         }
-        if (!open) {
+        if (!panelOpen) {
             Image(
                 painterResource(R.drawable.ic_logo),
                 contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier.size(60.dp).then(drag).pointerInput(Unit) {
-                    detectTapGestures { open = true; setPanelFocus(true) }
+                    detectTapGestures(onTap = { readScreen() }, onLongPress = { openPanel(true) })
                 }
             )
             return
@@ -179,14 +259,18 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 Row(Modifier.fillMaxWidth().then(drag), verticalAlignment = Alignment.CenterVertically) {
                     Text("Survey Assistant", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     TextButton(onClick = { large = !large }) { Text(stringResource(R.string.expand)) }
-                    TextButton(onClick = { open = false; setPanelFocus(false) }) {
+                    TextButton(onClick = { openPanel(false) }) {
                         Text(stringResource(R.string.minimize))
                     }
                     TextButton(onClick = { stopSelf() }) { Text(stringResource(R.string.close)) }
                 }
                 val max = (screen.screenHeightDp * if (large) 0.7f else 0.45f).dp
                 Column(Modifier.heightIn(max = max).verticalScroll(rememberScrollState())) {
-                    AssistantContent(onPick = { PickActivity.open(this@OverlayService) })
+                    AssistantContent(
+                        onPick = { PickActivity.open(this@OverlayService) },
+                        onRead = { readScreen() },
+                        onStopCapture = { stopCapture() }
+                    )
                 }
             }
         }
@@ -194,6 +278,9 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     override fun onDestroy() {
         scope.cancel()
+        reader?.stop()
+        reader = null
+        Session.captureActive.value = false
         view?.let { windows.removeView(it) }
         view = null
         registry.currentState = Lifecycle.State.DESTROYED
@@ -203,5 +290,8 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     companion object {
         const val ACTION_STOP = "com.surveyassistant.STOP"
+        const val ACTION_GRANT = "com.surveyassistant.GRANT"
+        const val EXTRA_CODE = "code"
+        const val EXTRA_DATA = "data"
     }
 }

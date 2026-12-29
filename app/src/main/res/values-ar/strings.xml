@@ -8,7 +8,6 @@
     <string name="generator">مولّد الإجابة</string>
     <string name="settings">الإعدادات</string>
     <string name="home">الرئيسية</string>
-    <string name="capture_status">التقاط الشاشة المباشر غير موجود في هذا الإصدار. يقرأ التطبيق لقطات الشاشة التي تختارها فقط.</string>
     <string name="need_overlay">اسمح للتطبيق بـ«الظهور فوق التطبيقات الأخرى» ثم اضغط تشغيل مرة أخرى.</string>
     <string name="no_screen">لم تُحلَّل أي لقطة بعد.</string>
     <string name="question">السؤال المكتشف (يمكنك تعديله)</string>
@@ -57,4 +56,9 @@
     <string name="minimize">تصغير</string>
     <string name="close">إغلاق</string>
     <string name="expand">تغيير الحجم</string>
+    <string name="capture_status">قراءة الشاشة متوقفة. انقر الزر العائم لقراءة الشاشة، وسيطلب أندرويد موافقتك أولًا.</string>
+    <string name="capture_on">قراءة الشاشة مسموحة. تُقرأ صورة واحدة عند كل نقرة. يمكنك إيقافها من اللوحة أو الإشعار.</string>
+    <string name="read_screen">قراءة الشاشة</string>
+    <string name="stop_capture">إيقاف قراءة الشاشة</string>
+    <string name="err_capture">تعذّرت قراءة الشاشة. انقر الزر مرة أخرى.</string>
 </resources>

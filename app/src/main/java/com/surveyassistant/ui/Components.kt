@@ -47,7 +47,12 @@ fun pauseText(reason: PauseReason) = when (reason) {
 /** Shared by the floating panel and the answer generator screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AssistantContent(onPick: () -> Unit) {
+fun AssistantContent(
+    onPick: () -> Unit,
+    onRead: (() -> Unit)? = null,
+    onStopCapture: (() -> Unit)? = null
+) {
+    val capturing by Session.captureActive.collectAsState()
     val s by Session.state.collectAsState()
     val context = LocalContext.current
     val copied = stringResource(R.string.copied)
@@ -63,7 +68,13 @@ fun AssistantContent(onPick: () -> Unit) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val blocked = s.pause == PauseReason.CAPTCHA || s.pause == PauseReason.MANUAL
-            Button(onClick = onPick, enabled = !blocked) { Text(stringResource(R.string.pick)) }
+            if (onRead != null) {
+                Button(onClick = onRead, enabled = !blocked) { Text(stringResource(R.string.read_screen)) }
+            }
+            OutlinedButton(onClick = onPick, enabled = !blocked) { Text(stringResource(R.string.pick)) }
+            if (capturing && onStopCapture != null) {
+                OutlinedButton(onClick = onStopCapture) { Text(stringResource(R.string.stop_capture)) }
+            }
             if (s.pause == null) {
                 OutlinedButton(onClick = { Session.pause() }) { Text(stringResource(R.string.pause)) }
             }
